@@ -1,0 +1,79 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  avatarUrl String?
+  
+  cops      Friendship[] @relation("SuspectRelationship") // Friendships where I am the suspect (policed by cop)
+  suspects  Friendship[] @relation("CopRelationship")     // Friendships where I am the cop (policing suspect)
+  viceApps  ViceApp[]
+  tickets   Ticket[]     @relation("SuspectTicket")
+  issuedTickets Ticket[] @relation("CopTicket")
+  
+  createdAt DateTime @default(now())
+}
+
+model Friendship {
+  id        String   @id @default(uuid())
+  copId     String
+  suspectId String
+  status    String   @default("pending") // pending, active, rejected
+  
+  cop       User     @relation("CopRelationship", fields: [copId], references: [id])
+  suspect   User     @relation("SuspectRelationship", fields: [suspectId], references: [id])
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([copId, suspectId])
+}
+
+model ViceApp {
+  id        String   @id @default(uuid())
+  userId    String
+  bundleId  String
+  appName   String
+  dailyLimit Int     // in minutes
+  
+  user      User     @relation(fields: [userId], references: [id])
+  sessions  Session[]
+  
+  createdAt DateTime @default(now())
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  viceAppId String
+  startTime DateTime
+  endTime   DateTime?
+  duration  Int?     // in minutes
+  
+  viceApp   ViceApp  @relation(fields: [viceAppId], references: [id])
+  tickets   Ticket[]
+  
+  createdAt DateTime @default(now())
+}
+
+model Ticket {
+  id        String   @id @default(uuid())
+  sessionId String
+  suspectId String
+  copId     String?
+  reason    String?
+  status    String   @default("open") // open, paid, disputed
+  amount    Int      // penalty amount (e.g., pushups count or $)
+  
+  session   Session  @relation(fields: [sessionId], references: [id])
+  suspect   User     @relation("SuspectTicket", fields: [suspectId], references: [id])
+  cop       User?    @relation("CopTicket", fields: [copId], references: [id])
+  
+  createdAt DateTime @default(now())
+}
